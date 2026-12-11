@@ -1,60 +1,57 @@
 # MYHOME
 
-A self-hosted home control page: a 3D model of the house with every device placed where it really is (Dahua CCTV cameras, NVR, router, switch, server, NAS, PCs), plus a widgets area with shortcuts and actions for the services running at home.
+Self-hosted home control panel ("Casa Nunes"): a 3D model of the house with every device placed where it really is, next to a board of movable widgets — Sonos, Portainer, devices, cameras and shortcuts.
 
-## Status
+## Features (v0.2)
 
-**Phase 1 — 3D house prototype (done, static page)**
+- **Login** — first visit creates the user; password hashed with bcrypt, signed session cookie, brute-force brake.
+- **3D house** (Three.js) — ground floor from a hand sketch, scaled with the satellite view and rotated to north. Click rooms and devices; place and move devices on the floor. Can be hidden: everything is also available in widgets.
+- **Widgets** (GridStack) — add, remove, drag and resize; layout saved on the server.
+  - **Music (Sonos)** — now playing with cover art, play/pause/next/previous, volume, and Sonos Favorites (Spotify playlists, radios…) one click away.
+  - **Portainer** — containers grouped by stack, with start / stop / restart / pull + recreate and links to published ports. The API key stays on the server.
+  - **Devices** — grouped by room, with details and quick links.
+  - **Cameras** — Dahua cameras linked to the NVR by channel (live view comes in phase 3).
+  - **Shortcuts** — your own links.
+- **Settings tab** — panel name, Sonos IP, Portainer URL/key/environment, shortcuts, devices table, rooms (sizes in metres), JSON import of positions from the first prototype, password change.
 
-- Ground floor modelled from a hand sketch, scaled with the Google Maps satellite view (10 m scale bar) and rotated to match north.
-- Click a room to see its approximate size and the devices inside it.
-- Place devices on the floor plan: camera, NVR, router, switch, server (`ubuntusv2026`), NAS, PC.
-- Each device has an editable name, IP, notes; cameras can be linked to an NVR channel instead of an IP, and have a direction slider with a field-of-view cone.
-- Device positions are saved in the browser (`localStorage`, key `casa3d.devices.v1`) and can be exported as JSON.
-- Optional translucent volume for the first floor.
+All data lives in one JSON file in the `myhome-data` Docker volume.
 
-Room sizes are estimates and still need confirming.
+## Deploy (Portainer on ubuntusv2026)
+
+Stacks → Add stack → **Repository**
+- Repository URL: `https://github.com/NunesDanielPT/myhome`
+- Reference: `refs/heads/main`
+- Compose path: `docker-compose.yml`
+- Optional env var `MYHOME_PORT` (default `8097`).
+
+Open `http://<server>:8097` and create the user. Turn on GitOps updates (or use *Pull and redeploy*) to get new versions.
+
+### Portainer widget
+Create an API key in Portainer → My account → Access tokens, then fill it in Settings. If MYHOME and Portainer share the `networksv2026` network you can use `http://portainer:9000`; otherwise use the server IP (`https://<ip>:9443`, keep "accept self-signed" on).
+
+### Sonos widget
+Give the speaker a fixed IP (DHCP reservation). Playlists from Spotify show up in the widget once you add them to **Sonos Favorites** in the Sonos app.
 
 ## Roadmap
 
-**Phase 2 — backend (Node) on `ubuntusv2026`**
-- Store devices and layout server-side (import the JSON exported from phase 1).
-- Portainer API integration: list endpoints, stacks and containers; restart / pull / recreate actions. The Portainer token stays on the server and never reaches the browser.
-- Login; reachable only through the home VPN.
+- **Phase 3 — CCTV**: Dahua NVR streams (RTSP, NVR IP + channel) through go2rtc; live view from the camera panel and widget.
+- **Spotify** — search and play directly (Spotify Web API + Spotify Connect to the Sonos).
+- **YouTube → Sonos** — paste a link, the server extracts the audio (yt-dlp) and streams it to the speaker (`sonos.playUrl` is already in place).
+- Device status (online/offline), Uptime Kuma / Beszel widgets.
 
-**Phase 3 — CCTV**
-- Pull the Dahua NVR streams over RTSP (NVR IP + channel) and serve them to the browser through go2rtc (WebRTC / MSE, low latency).
-- Live view from the camera panel in the 3D model; recordings shortcut.
-- Keep the cameras/NVR without internet access.
-
-**Phase 4 — widgets dashboard**
-- Cards per machine (e.g. `UBUNTUSV2026 → Portainer → stacks → containers`) with actions and links to each service.
-- Status from Uptime Kuma / Beszel if installed.
-
-## Run
-
-The page is a single static file in `web/` (Three.js is loaded from jsDelivr).
-
-Locally: open `web/index.html` through any static server, e.g.
+## Development
 
 ```bash
-# any machine
-npx serve web
+npm install
+DATA_DIR=./data PORT=8080 npm start
 ```
 
-On the server, as a Portainer stack (Repository → this repo, compose path `docker-compose.yml`), or by hand:
-
-```bash
-# ubuntusv2026
-docker compose up -d --build
 ```
-
-It serves on port `8097` by default (set the `MYHOME_PORT` environment variable in the stack to change it) and joins the external Docker network `networksv2026`.
-
-## Layout
-
-```
-web/index.html       3D house prototype (phase 1)
-Dockerfile           nginx image serving web/
-docker-compose.yml   stack for ubuntusv2026 (network networksv2026)
+server/index.js      Express API: auth, state, Sonos, Portainer
+server/db.js         JSON store + default rooms/widgets
+server/sonos.js      Sonos UPnP control (fixed IP)
+server/portainer.js  Portainer API client
+web/index.html       app shell (login, panel, settings)
+web/app.js           widgets, drawer, settings
+web/house3d.js       Three.js house model
 ```
