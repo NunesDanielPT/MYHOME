@@ -86,3 +86,15 @@
 .tbl input,.tbl select{min-height:40px;padding:4px 10px;font-size:15px}
 .tbl .num{width:80px}
 .scroll{overflow-x:auto}
+
+/* saved playlists */
+.plform{display:grid;gap:8px;margin:8px 0;padding:12px;background:var(--soft);border-radius:14px}
+.pls{display:grid;gap:6px;margin-top:8px}
+.pl{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;gap:10px;align-items:center;border:0;border-radius:14px;padding:6px 8px;background:var(--soft);cursor:pointer;text-align:left;min-height:48px}
+.pl:hover{background:#e8ebfb}
+.pl.busy{opacity:.6;pointer-events:none}
+.plk{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:700;color:#fff;font-size:14px}
+.plk.spotify{background:#1db954}.plk.youtube{background:#ff0033}
+.pln b{display:block;font-size:14px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pln small{font-size:12px;color:var(--mute)}
+.plp{width:34px;height:34px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:12px}

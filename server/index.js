@@ -6,6 +6,7 @@ const bcrypt = require('bcryptjs');
 const store = require('./db');
 const sonos = require('./sonos');
 const portainer = require('./portainer');
+const media = require('./media');
 
 const PORT = Number(process.env.PORT) || 8080;
 const db = store.load();
@@ -115,11 +116,11 @@ function publicSettings() {
   };
 }
 app.get('/api/state', auth, (req, res) => {
-  res.json({ settings: publicSettings(), rooms: db.rooms, devices: db.devices, links: db.links, widgets: db.widgets });
+  res.json({ settings: publicSettings(), rooms: db.rooms, devices: db.devices, links: db.links, widgets: db.widgets, playlists: db.playlists });
 });
 
 const arr = (v) => Array.isArray(v) ? v : null;
-for (const key of ['rooms', 'devices', 'links', 'widgets']) {
+for (const key of ['rooms', 'devices', 'links', 'widgets', 'playlists']) {
   app.put(`/api/${key}`, auth, (req, res) => {
     const v = arr(req.body);
     if (!v) return res.status(400).json({ error: 'Esperava uma lista' });
@@ -135,7 +136,12 @@ app.put('/api/settings', auth, (req, res) => {
   if (typeof b.title === 'string') s.title = b.title.slice(0, 60);
   if (typeof b.show3d === 'boolean') s.show3d = b.show3d;
   if (b.weather) { s.weather = { lat: String(b.weather.lat || '').trim(), lon: String(b.weather.lon || '').trim() }; wcache = null; }
-  if (b.sonos) s.sonos = { ip: String(b.sonos.ip || '').trim(), name: String(b.sonos.name || 'Sonos').slice(0, 40) };
+  if (b.sonos) s.sonos = {
+    ip: String(b.sonos.ip ?? s.sonos.ip ?? '').trim(),
+    name: String(b.sonos.name ?? s.sonos.name ?? 'Sonos').slice(0, 40),
+    baseUrl: String(b.sonos.baseUrl ?? s.sonos.baseUrl ?? '').trim().replace(/\/+$/, ''),
+    region: String(b.sonos.region ?? s.sonos.region ?? '2311').trim() || '2311'
+  };
   if (b.portainer) {
     const p = b.portainer;
     s.portainer = {
@@ -168,6 +174,62 @@ app.post('/api/sonos/:cmd', auth, wrap(async (req, res) => {
   if (SONOS_TXT[req.params.cmd]) store.log('musica', SONOS_TXT[req.params.cmd], req.user);
   else if (req.params.cmd === 'volume') store.log('musica', `Volume ${req.body.value}`, req.user);
   res.json(r);
+}));
+
+// ---------- saved playlists (Spotify / YouTube) ----------
+app.post('/api/playlists', auth, wrap(async (req, res) => {
+  const { url, name } = req.body || {};
+  const link = media.parseLink(url);
+  if (!link) return res.status(400).json({ error: 'Cola um link do Spotify ou do YouTube' });
+  const pl = { id: store.uid(), kind: link.kind, type: link.type, url: String(url).trim(), name: String(name || '').trim().slice(0, 80) };
+  if (link.kind === 'spotify') { pl.uri = link.uri; if (!pl.name) pl.name = `Spotify ${link.type}`; }
+  else {
+    const info = await media.ytInfo(link);
+    if (!pl.name) pl.name = info.title;
+    pl.count = info.entries.length;
+  }
+  db.playlists.push(pl); store.save();
+  store.log('musica', `Playlist "${pl.name}" adicionada`, req.user);
+  res.json(pl);
+}));
+
+app.post('/api/playlists/:id/play', auth, wrap(async (req, res) => {
+  const pl = db.playlists.find((p) => p.id === req.params.id);
+  if (!pl) return res.status(404).json({ error: 'Playlist não encontrada' });
+  const so = db.settings.sonos;
+  let r;
+  if (pl.kind === 'spotify') {
+    r = await sonos.playSpotify(sip(), pl.uri, pl.name, so.region || '2311');
+  } else {
+    const base = so.baseUrl || `http://${req.headers.host}`;
+    if (/localhost|127\.0\.0\.1/.test(base)) return res.status(400).json({ error: 'A coluna não chega a "localhost". Define o endereço do servidor em Configuração → Sonos.' });
+    const info = await media.ytInfo(media.parseLink(pl.url));
+    const tracks = info.entries.slice(0, 100).map((e) => ({ title: e.title, url: `${base}/stream/yt/${e.id}.mp3?s=${media.streamSig(db.secret, e.id)}` }));
+    if (!tracks.length) return res.status(404).json({ error: 'Playlist vazia' });
+    r = await sonos.playTracks(sip(), tracks);
+  }
+  store.log('musica', `A tocar "${pl.name}" na ${so.name || 'Sonos'}`, req.user);
+  res.json(r);
+}));
+
+// audio for the speaker (signed URL, no cookie: Sonos fetches it)
+app.get('/stream/yt/:file', (req, res) => {
+  const m = req.params.file.match(/^([\w-]{11})\.mp3$/);
+  if (!m || req.query.s !== media.streamSig(db.secret, m[1])) return res.status(403).end();
+  media.streamYouTube(m[1], req, res);
+});
+app.get('/api/media/status', auth, wrap(async (req, res) => res.json({ ytdlp: await media.ytdlpVersion() })));
+// YouTube changes often: update yt-dlp inside the container without rebuilding
+app.post('/api/media/update', auth, wrap(async (req, res) => {
+  const pip = process.env.YTDLP ? require('path').join(require('path').dirname(process.env.YTDLP), 'pip') : null;
+  if (!pip) return res.status(400).json({ error: 'Só disponível dentro do container' });
+  await new Promise((resolve, reject) => {
+    const p = require('child_process').spawn(pip, ['install', '--no-cache-dir', '-U', 'yt-dlp[default]']);
+    let err = ''; p.stderr.on('data', (d) => (err += d));
+    p.on('close', (c) => (c === 0 ? resolve() : reject(Object.assign(new Error(err.slice(-300) || 'pip falhou'), { status: 500 }))));
+    p.on('error', reject);
+  });
+  res.json({ ytdlp: await media.ytdlpVersion() });
 }));
 
 // album art proxy (only from the speaker itself, so it also works behind HTTPS)

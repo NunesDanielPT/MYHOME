@@ -1,6 +1,6 @@
 // Sonos control over UPnP (port 1400) with a fixed IP — no discovery needed,
 // so it works from a Docker bridge network.
-const { Sonos } = require('sonos');
+const { Sonos, Helpers } = require('sonos');
 
 let current = { ip: null, dev: null };
 function device(ip) {
@@ -111,4 +111,52 @@ async function playUrl(ip, url, title = 'MYHOME') {
   });
 }
 
-module.exports = { state, art, favorites, playFavorite, command, playUrl };
+// ---------- Spotify through the speaker's own linked Spotify account ----------
+// The exact account token differs per household, so we copy it from any Spotify
+// item in Sonos Favorites when there is one; otherwise we use the regional default.
+async function spotifyAccount(ip) {
+  try {
+    const fav = (await favorites(ip)).find((f) => /spotify/i.test(f.uri) || /spotify/i.test(f.metadata));
+    if (!fav) return null;
+    const desc = (fav.metadata.match(/<desc[^>]*>([^<]+)<\/desc>/) || [])[1];
+    const sn = (fav.uri.match(/[?&]sn=(\d+)/) || [])[1];
+    const sid = (fav.uri.match(/[?&]sid=(\d+)/) || [])[1];
+    return desc ? { desc, sn, sid } : null;
+  } catch { return null; }
+}
+
+async function playSpotify(ip, spotifyUri, title, region = '2311') {
+  const d = device(ip);
+  const gen = Helpers.GenerateMetadata(spotifyUri, title, region);
+  let { uri, metadata } = gen;
+  const acc = await spotifyAccount(ip);
+  if (acc) {
+    metadata = metadata.replace(/<desc([^>]*)>[^<]*<\/desc>/, `<desc$1>${acc.desc}</desc>`);
+    if (acc.sn && acc.sid && !/[?&]sn=/.test(uri)) uri += `${uri.includes('?') ? '&' : '?'}sid=${acc.sid}&flags=8300&sn=${acc.sn}`;
+  }
+  if (uri.startsWith('x-sonos-spotify:')) {
+    await timeout(d.setAVTransportURI({ uri, metadata }), 10000);
+  } else {
+    await d.flush();
+    await timeout(d.queue({ uri, metadata }), 10000);
+    await d.selectQueue();
+    await d.play();
+  }
+  return { ok: true, account: !!acc };
+}
+
+// ---------- a list of HTTP tracks (YouTube audio served by MYHOME) ----------
+const didl = (title) => `<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"><item id="10000000" parentID="0" restricted="true"><dc:title>${String(title).replace(/[<>&"]/g, ' ')}</dc:title><dc:creator>YouTube</dc:creator><upnp:class>object.item.audioItem.musicTrack</upnp:class><desc id="cdudn" nameSpace="urn:schemas-rinconnetworks-com:metadata-1-0/">RINCON_AssociatedZPUDN</desc></item></DIDL-Lite>`;
+async function playTracks(ip, tracks) {
+  const d = device(ip);
+  await d.flush();
+  for (let i = 0; i < tracks.length; i++) {
+    await d.queue({ uri: tracks[i].url, metadata: didl(tracks[i].title) }, i + 1);
+  }
+  await d.selectQueue();
+  await d.selectTrack(1).catch(() => {});
+  await d.play();
+  return { ok: true, count: tracks.length };
+}
+
+module.exports = { state, art, favorites, playFavorite, command, playUrl, playSpotify, playTracks };

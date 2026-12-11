@@ -255,7 +255,7 @@ function openDevice(id) {
 
 // ---------------- widgets ----------------
 const WIDGETS = {
-  sonos: { title: 'Música', w: 12, h: 5, render: renderSonos },
+  sonos: { title: 'Música', w: 12, h: 7, render: renderSonos },
   portainer: { title: 'Portainer', w: 12, h: 5, render: renderPortainer },
   devices: { title: 'Dispositivos', w: 12, h: 4, render: renderDevices },
   cameras: { title: 'Câmaras', w: 12, h: 3, render: renderCameras },
@@ -332,7 +332,11 @@ function renderSonos(body, extra) {
   body.innerHTML = `<div class="np"><img class="cover" alt=""><div><div class="t">—</div><div class="a"></div></div></div>
     <div class="ctl"><button class="btn icon" data-c="previous" aria-label="Anterior">⏮</button><button class="btn icon bigplay" data-c="toggle" aria-label="Tocar ou pausar">▶</button><button class="btn icon" data-c="next" aria-label="Seguinte">⏭</button>
     <input type="range" min="0" max="100" aria-label="Volume"><span class="note vol" style="width:2.5em;text-align:right"></span></div>
-    <p class="err"></p><div class="row" style="justify-content:space-between;margin-top:6px"><span class="note">Favoritos (inclui playlists do Spotify)</span><button class="btn sm" data-r>↻</button></div><div class="favs"></div>`;
+    <p class="err"></p>
+    <div class="row" style="justify-content:space-between;margin-top:4px"><span class="eyebrow">As minhas playlists</span><button class="btn sm" data-addpl>+ Adicionar</button></div>
+    <form class="plform" hidden><input type="url" name="url" placeholder="Link do Spotify ou do YouTube" required><input type="text" name="name" placeholder="Nome (opcional)"><div class="row"><button class="btn sm pri" type="submit">Guardar</button><button class="btn sm" type="button" data-cancel>Cancelar</button><span class="note pfmsg"></span></div></form>
+    <div class="pls"></div>
+    <div class="row" style="justify-content:space-between;margin-top:14px"><span class="eyebrow">Favoritos Sonos</span><button class="btn sm icon" data-r aria-label="Recarregar favoritos">↻</button></div><div class="favs"></div>`;
   const q = (s) => body.querySelector(s), err = q('.err');
   let st = null, lastArt = '';
   async function refresh() {
@@ -368,6 +372,32 @@ function renderSonos(body, extra) {
   vol.oninput = () => { q('.vol').textContent = vol.value; };
   vol.onchange = () => api('POST', '/api/sonos/volume', { value: +vol.value }).catch((e) => (err.textContent = e.message));
   q('[data-r]').onclick = loadFavs;
+  // saved playlists (Spotify / YouTube)
+  function drawPls() {
+    const box = q('.pls');
+    box.innerHTML = S.playlists.length ? S.playlists.map((p) => `<button class="pl" data-pl="${esc(p.id)}"><span class="plk ${p.kind}">${p.kind === 'spotify' ? 'S' : '▶'}</span><span class="pln"><b>${esc(p.name)}</b><small>${p.kind === 'spotify' ? 'Spotify' : 'YouTube'}${p.count ? ' · ' + p.count + ' faixa' + (p.count > 1 ? 's' : '') : ''}</small></span><span class="plp">▶</span></button>`).join('')
+      : '<p class="empty">Cola um link de uma playlist do Spotify ou do YouTube e fica guardada aqui.</p>';
+    box.querySelectorAll('[data-pl]').forEach((b) => (b.onclick = async () => {
+      b.classList.add('busy'); err.textContent = '';
+      const p = S.playlists.find((x) => x.id === b.dataset.pl);
+      if (p && p.kind === 'youtube') err.textContent = 'A preparar o YouTube… a primeira faixa demora uns segundos.';
+      try { await api('POST', `/api/playlists/${b.dataset.pl}/play`); err.textContent = ''; setTimeout(refresh, 1500); }
+      catch (e) { err.textContent = e.message; }
+      b.classList.remove('busy');
+    }));
+  }
+  const form = q('.plform');
+  q('[data-addpl]').onclick = () => { form.hidden = !form.hidden; if (!form.hidden) form.url.focus(); };
+  form.querySelector('[data-cancel]').onclick = () => { form.hidden = true; };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const msg = form.querySelector('.pfmsg'); msg.textContent = 'A guardar…';
+    try {
+      const p = await api('POST', '/api/playlists', { url: form.url.value, name: form.name.value });
+      S.playlists.push(p); form.reset(); form.hidden = true; msg.textContent = ''; drawPls();
+    } catch (x) { msg.textContent = x.message; }
+  };
+  drawPls();
   loadFavs();
   return poll(refresh, 5000);
 }
@@ -452,7 +482,12 @@ function renderConfig() {
 
   <section class="card" id="c-sonos"><h2>Sonos</h2><p class="note">A coluna tem de ter IP fixo (reserva no router).</p><div class="grid2">
     <div><label class="f" for="cSip">IP da coluna</label><input type="text" id="cSip"></div>
-    <div><label class="f" for="cSname">Nome</label><input type="text" id="cSname"></div></div>
+    <div><label class="f" for="cSname">Nome</label><input type="text" id="cSname"></div>
+    <div><label class="f" for="cSbase">Endereço do MYHOME visto pela coluna</label><input type="text" id="cSbase" placeholder="automático (ex. http://192.168.0.221:8097)"></div>
+    <div><label class="f" for="cSreg">Conta Spotify na Sonos</label><select id="cSreg"><option value="2311">Europa</option><option value="3079">EUA</option></select></div></div>
+    <p class="note" style="margin-top:10px">YouTube: o áudio é extraído pelo servidor (yt-dlp) e enviado para a coluna. <span id="cYtv">yt-dlp: …</span> <button class="btn sm" id="cYtup">Atualizar yt-dlp</button></p>
+    <h3 style="margin-top:18px;font-size:16px">Playlists guardadas</h3>
+    <div class="scroll"><table class="tbl"><thead><tr><th>Nome</th><th>Origem</th><th>Link</th><th></th></tr></thead><tbody id="cPls"></tbody></table></div>
     <div class="row" style="margin-top:12px"><button class="btn pri" id="cSsave">Guardar</button><button class="btn" id="cStest">Testar</button><span class="note" id="cSmsg"></span></div></section>
 
   <section class="card" id="c-portainer"><h2>Portainer</h2><p class="note">Cria uma API key em Portainer → My account → Access tokens. Fica guardada só no servidor.</p><div class="grid2">
@@ -494,10 +529,24 @@ function renderConfig() {
     await loadWeather(); q('#cWmsg').textContent = $('#weather').hidden ? 'Guardado (sem dados ainda)' : 'Guardado · ' + $('#weather').textContent;
   };
   // sonos
-  q('#cSip').value = s.sonos.ip || ''; q('#cSname').value = s.sonos.name || '';
-  q('#cSsave').onclick = async () => { await saveSettings({ sonos: { ip: q('#cSip').value, name: q('#cSname').value } }); q('#cSmsg').textContent = 'Guardado'; refreshWidgets(['sonos']); };
+  q('#cSip').value = s.sonos.ip || ''; q('#cSname').value = s.sonos.name || ''; q('#cSbase').value = s.sonos.baseUrl || ''; q('#cSreg').value = s.sonos.region || '2311';
+  const sonosPatch = () => ({ sonos: { ip: q('#cSip').value, name: q('#cSname').value, baseUrl: q('#cSbase').value, region: q('#cSreg').value } });
+  q('#cSsave').onclick = async () => { await saveSettings(sonosPatch()); q('#cSmsg').textContent = 'Guardado'; refreshWidgets(['sonos']); };
+  api('GET', '/api/media/status').then((r) => { q('#cYtv').textContent = 'yt-dlp: ' + (r.ytdlp || 'não instalado'); }).catch(() => {});
+  q('#cYtup').onclick = async (e) => {
+    e.target.disabled = true; q('#cYtv').textContent = 'yt-dlp: a atualizar…';
+    try { const r = await api('POST', '/api/media/update'); q('#cYtv').textContent = 'yt-dlp: ' + r.ytdlp; } catch (x) { q('#cYtv').textContent = x.message; }
+    e.target.disabled = false;
+  };
+  const savePls = debounce(() => api('PUT', '/api/playlists', S.playlists).then(() => refreshWidgets(['sonos'])).catch(toastErr), 400);
+  const drawPls = () => {
+    q('#cPls').innerHTML = S.playlists.map((p, i) => `<tr><td><input type="text" data-i="${i}"></td><td class="note">${p.kind === 'spotify' ? 'Spotify' : 'YouTube'}</td><td><a class="note" target="_blank" rel="noopener" href="${esc(p.url)}">abrir</a></td><td><button class="btn sm danger" data-del="${i}" aria-label="Apagar">✕</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">Adiciona playlists no widget Música.</td></tr>';
+    q('#cPls').querySelectorAll('input').forEach((inp) => { inp.value = S.playlists[inp.dataset.i].name; inp.oninput = () => { S.playlists[inp.dataset.i].name = inp.value; savePls(); }; });
+    q('#cPls').querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => { S.playlists.splice(+b.dataset.del, 1); savePls(); drawPls(); }));
+  };
+  drawPls();
   q('#cStest').onclick = async () => {
-    await saveSettings({ sonos: { ip: q('#cSip').value, name: q('#cSname').value } });
+    await saveSettings(sonosPatch());
     q('#cSmsg').textContent = 'A testar…';
     try { const st = await api('GET', '/api/sonos/state'); q('#cSmsg').textContent = `OK · ${st.state} · volume ${st.volume}`; } catch (e) { q('#cSmsg').textContent = e.message; }
   };

@@ -23,10 +23,10 @@ const DEFAULT_ROOMS = [
 ];
 
 const DEFAULT_WIDGETS = [
-  { id: 'w-sonos', type: 'sonos', x: 0, y: 0, w: 12, h: 5 },
-  { id: 'w-portainer', type: 'portainer', x: 0, y: 5, w: 12, h: 5 },
-  { id: 'w-devices', type: 'devices', x: 0, y: 10, w: 12, h: 4 },
-  { id: 'w-links', type: 'links', x: 0, y: 14, w: 12, h: 2 }
+  { id: 'w-sonos', type: 'sonos', x: 0, y: 0, w: 12, h: 7 },
+  { id: 'w-portainer', type: 'portainer', x: 0, y: 7, w: 12, h: 5 },
+  { id: 'w-devices', type: 'devices', x: 0, y: 12, w: 12, h: 4 },
+  { id: 'w-links', type: 'links', x: 0, y: 16, w: 12, h: 2 }
 ];
 
 function fresh() {
@@ -37,13 +37,14 @@ function fresh() {
     settings: {
       title: 'Casa Nunes',
       show3d: true,
-      sonos: { ip: '192.168.0.99', name: 'Sonos' },
+      sonos: { ip: '192.168.0.99', name: 'Sonos', baseUrl: '', region: '2311' },
       portainer: { url: '', token: '', endpointId: '', insecure: true },
       weather: { lat: '', lon: '' }
     },
     events: [],
     rooms: DEFAULT_ROOMS,
     devices: [],
+    playlists: [],
     links: [],
     widgets: DEFAULT_WIDGETS
   };

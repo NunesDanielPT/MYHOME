@@ -9,7 +9,9 @@ Self-hosted home control panel ("Casa Nunes"): a 3D model of the house with ever
 - **Login** — first visit creates the user; password hashed with bcrypt, signed session cookie, brute-force brake.
 - **3D house** (Three.js) — exterior view with roof and street, cut-away ground floor from a hand sketch, scaled with the satellite view and rotated to north. Click rooms and devices; place and move devices on the floor. Can be hidden: everything is also available in widgets.
 - **Widgets** (GridStack) — add, remove, drag and resize; layout saved on the server.
-  - **Music (Sonos)** — now playing with cover art, play/pause/next/previous, volume, and Sonos Favorites (Spotify playlists, radios…) one click away.
+  - **Music (Sonos)** — now playing with cover art, play/pause/next/previous, volume, Sonos Favorites, and **saved playlists**: paste a Spotify or YouTube link once, then it's one click to play.
+    - Spotify links are played by the speaker's own linked Spotify account (the account token is copied from any Spotify item in Sonos Favorites; otherwise the regional default is used).
+    - YouTube links (videos or playlists, up to 100 tracks) are resolved with yt-dlp; the server streams each track as MP3 to the speaker and caches it on disk. yt-dlp can be updated from Settings.
   - **Portainer** — containers grouped by stack, with start / stop / restart / pull + recreate and links to published ports. The API key stays on the server.
   - **Devices** — grouped by room, with details and quick links.
   - **Cameras** — Dahua cameras linked to the NVR by channel (live view comes in phase 3).
@@ -38,7 +40,6 @@ Give the speaker a fixed IP (DHCP reservation). Playlists from Spotify show up i
 
 - **Phase 3 — CCTV**: Dahua NVR streams (RTSP, NVR IP + channel) through go2rtc; live view from the camera panel and widget.
 - **Spotify** — search and play directly (Spotify Web API + Spotify Connect to the Sonos).
-- **YouTube → Sonos** — paste a link, the server extracts the audio (yt-dlp) and streams it to the speaker (`sonos.playUrl` is already in place).
 - Device status (online/offline), Uptime Kuma / Beszel widgets.
 
 ## Development
@@ -53,6 +54,7 @@ server/index.js      Express API: auth, state, Sonos, Portainer
 server/db.js         JSON store + default rooms/widgets
 server/sonos.js      Sonos UPnP control (fixed IP)
 server/portainer.js  Portainer API client
+server/media.js      Spotify/YouTube links, yt-dlp + ffmpeg MP3 stream
 web/index.html       app shell (login, panel, settings)
 web/app.js           widgets, drawer, settings
 web/house3d.js       Three.js house model
