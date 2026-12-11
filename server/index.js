@@ -73,7 +73,7 @@ app.post('/api/setup', wrap(async (req, res) => {
     return res.status(400).json({ error: 'Utilizador e password (mínimo 8 caracteres) obrigatórios' });
   }
   db.users.push({ username: String(username).trim(), hash: await bcrypt.hash(password, 12) });
-  store.save();
+  store.log('sessao', 'Conta criada', username.trim());
   setCookie(req, res, makeToken(username.trim()), MAX_AGE);
   res.json({ ok: true });
 }));
@@ -85,9 +85,11 @@ app.post('/api/login', wrap(async (req, res) => {
   const u = db.users.find((x) => x.username === String(username || '').trim());
   if (!u || !(await bcrypt.compare(String(password || ''), u.hash))) {
     fail(ip);
+    store.log('sessao', `Tentativa de login falhada (${ip})`, String(username || '').slice(0, 40));
     return res.status(401).json({ error: 'Utilizador ou password errados' });
   }
   fails.delete(ip);
+  store.log('sessao', 'Entrou no painel', u.username);
   setCookie(req, res, makeToken(u.username), MAX_AGE);
   res.json({ ok: true });
 }));
@@ -132,6 +134,7 @@ app.put('/api/settings', auth, (req, res) => {
   const s = db.settings;
   if (typeof b.title === 'string') s.title = b.title.slice(0, 60);
   if (typeof b.show3d === 'boolean') s.show3d = b.show3d;
+  if (b.weather) { s.weather = { lat: String(b.weather.lat || '').trim(), lon: String(b.weather.lon || '').trim() }; wcache = null; }
   if (b.sonos) s.sonos = { ip: String(b.sonos.ip || '').trim(), name: String(b.sonos.name || 'Sonos').slice(0, 40) };
   if (b.portainer) {
     const p = b.portainer;
@@ -154,8 +157,18 @@ app.get('/api/sonos/favorites', auth, wrap(async (req, res) => {
   const favs = await sonos.favorites(sip());
   res.json(favs.map(({ metadata, ...f }) => f));
 }));
-app.post('/api/sonos/favorite/:index', auth, wrap(async (req, res) => res.json(await sonos.playFavorite(sip(), Number(req.params.index)))));
-app.post('/api/sonos/:cmd', auth, wrap(async (req, res) => res.json(await sonos.command(sip(), req.params.cmd, (req.body || {}).value))));
+app.post('/api/sonos/favorite/:index', auth, wrap(async (req, res) => {
+  const r = await sonos.playFavorite(sip(), Number(req.params.index));
+  store.log('musica', `A tocar "${r.title}" na ${db.settings.sonos.name || 'Sonos'}`, req.user);
+  res.json(r);
+}));
+const SONOS_TXT = { play: 'Música retomada', pause: 'Música em pausa', next: 'Faixa seguinte', previous: 'Faixa anterior' };
+app.post('/api/sonos/:cmd', auth, wrap(async (req, res) => {
+  const r = await sonos.command(sip(), req.params.cmd, (req.body || {}).value);
+  if (SONOS_TXT[req.params.cmd]) store.log('musica', SONOS_TXT[req.params.cmd], req.user);
+  else if (req.params.cmd === 'volume') store.log('musica', `Volume ${req.body.value}`, req.user);
+  res.json(r);
+}));
 
 // album art proxy (only from the speaker itself, so it also works behind HTTPS)
 function pipeImage(url, res) {
@@ -179,7 +192,43 @@ app.get('/api/sonos/art', auth, wrap(async (req, res) => {
 const pcfg = () => db.settings.portainer;
 app.get('/api/portainer/endpoints', auth, wrap(async (req, res) => res.json(await portainer.endpoints(pcfg()))));
 app.get('/api/portainer/containers', auth, wrap(async (req, res) => res.json(await portainer.containers(pcfg()))));
-app.post('/api/portainer/containers/:id/:action', auth, wrap(async (req, res) => res.json(await portainer.action(pcfg(), req.params.id, req.params.action))));
+const PT_TXT = { start: 'arrancou', stop: 'parou', restart: 'reiniciou', recreate: 'pull + recriado' };
+app.post('/api/portainer/containers/:id/:action', auth, wrap(async (req, res) => {
+  const name = String((req.body || {}).name || req.params.id.slice(0, 12)).slice(0, 60);
+  try {
+    const r = await portainer.action(pcfg(), req.params.id, req.params.action);
+    store.log('portainer', `${name} ${PT_TXT[req.params.action] || req.params.action}`, req.user);
+    res.json(r);
+  } catch (e) {
+    store.log('portainer', `${name}: falhou (${req.params.action}) — ${e.message}`, req.user);
+    throw e;
+  }
+}));
+
+// ---------- activity log ----------
+app.get('/api/events', auth, (req, res) => {
+  const cat = req.query.cat;
+  res.json(db.events.filter((e) => !cat || e.cat === cat).slice(0, 300));
+});
+app.post('/api/events', auth, (req, res) => { // client-side events (devices moved, etc.)
+  const { cat, text } = req.body || {};
+  if (['casa', 'camaras'].includes(cat) && text) store.log(cat, text, req.user);
+  res.json({ ok: true });
+});
+
+// ---------- weather (open-meteo, no key) ----------
+let wcache = null;
+app.get('/api/weather', auth, wrap(async (req, res) => {
+  const { lat, lon } = db.settings.weather || {};
+  if (!lat || !lon) return res.json(null);
+  if (wcache && Date.now() - wcache.t < 10 * 60 * 1000) return res.json(wcache.v);
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,weather_code,is_day&timezone=auto`);
+  if (!r.ok) throw Object.assign(new Error('Meteorologia indisponível'), { status: 502 });
+  const j = await r.json();
+  const v = { temp: Math.round(j.current.temperature_2m), code: j.current.weather_code, day: !!j.current.is_day };
+  wcache = { t: Date.now(), v };
+  res.json(v);
+}));
 
 // ---------- static ----------
 app.use(express.static(path.join(__dirname, '..', 'web'), { index: 'index.html' }));

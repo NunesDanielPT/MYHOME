@@ -23,11 +23,10 @@ const DEFAULT_ROOMS = [
 ];
 
 const DEFAULT_WIDGETS = [
-  { id: 'w-sonos', type: 'sonos', x: 0, y: 0, w: 6, h: 6 },
-  { id: 'w-portainer', type: 'portainer', x: 6, y: 0, w: 6, h: 6 },
-  { id: 'w-devices', type: 'devices', x: 0, y: 6, w: 6, h: 5 },
-  { id: 'w-cameras', type: 'cameras', x: 6, y: 6, w: 6, h: 5 },
-  { id: 'w-links', type: 'links', x: 0, y: 11, w: 12, h: 2 }
+  { id: 'w-sonos', type: 'sonos', x: 0, y: 0, w: 12, h: 5 },
+  { id: 'w-portainer', type: 'portainer', x: 0, y: 5, w: 12, h: 5 },
+  { id: 'w-devices', type: 'devices', x: 0, y: 10, w: 12, h: 4 },
+  { id: 'w-links', type: 'links', x: 0, y: 14, w: 12, h: 2 }
 ];
 
 function fresh() {
@@ -39,8 +38,10 @@ function fresh() {
       title: 'Casa Nunes',
       show3d: true,
       sonos: { ip: '192.168.0.99', name: 'Sonos' },
-      portainer: { url: '', token: '', endpointId: '', insecure: true }
+      portainer: { url: '', token: '', endpointId: '', insecure: true },
+      weather: { lat: '', lon: '' }
     },
+    events: [],
     rooms: DEFAULT_ROOMS,
     devices: [],
     links: [],
@@ -73,4 +74,11 @@ function save() {
   }, 50);
 }
 
-module.exports = { load, save, get: () => db, uid };
+// activity log shown in "Notificações" (newest first, capped)
+function log(cat, text, user) {
+  db.events.unshift({ t: Date.now(), cat, text: String(text).slice(0, 200), user: user || null });
+  if (db.events.length > 500) db.events.length = 500;
+  save();
+}
+
+module.exports = { load, save, log, get: () => db, uid };

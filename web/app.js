@@ -52,7 +52,8 @@ const saveLinks = debounce(() => api('PUT', '/api/links', S.links).catch(toastEr
 const saveWidgets = debounce(() => api('PUT', '/api/widgets', S.widgets).catch(toastErr), 400);
 const saveSettings = (patch) => api('PUT', '/api/settings', patch).then((r) => { S.settings = r.settings; return r; });
 function toastErr(e) { console.error(e); }
-const devChanged = () => { saveDevices(); house && house.setDevices(S.devices); refreshWidgets(['devices', 'cameras']); };
+const devChanged = () => { saveDevices(); house && house.setDevices(S.devices); refreshWidgets(['devices', 'cameras']); renderStrip(); };
+const logEvent = (cat, text) => api('POST', '/api/events', { cat, text }).catch(() => {});
 
 // ---------------- start ----------------
 async function start() {
@@ -65,9 +66,56 @@ async function start() {
   }
   house.setRooms(S.rooms); house.setDevices(S.devices);
   set3d(S.settings.show3d !== false, false);
+  setView(sessionStorage.getItem('view') || 'exterior', false);
   buildGrid();
+  renderStrip();
   showTab('painel');
+  tick(); setInterval(tick, 1000 * 15);
+  loadWeather(); setInterval(loadWeather, 1000 * 60 * 10);
 }
+
+// ---------------- header: greeting, clock, weather ----------------
+function tick() {
+  const d = new Date(), h = d.getHours();
+  $('#clock').textContent = d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+  const ds = d.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#date').textContent = ds.charAt(0).toUpperCase() + ds.slice(1);
+  $('#greet').textContent = h < 6 ? 'Boa noite' : h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
+}
+const WMO = (c) => c === 0 ? ['☀️', 'Limpo'] : c <= 2 ? ['🌤️', 'Pouco nublado'] : c === 3 ? ['☁️', 'Nublado'] : c <= 48 ? ['🌫️', 'Nevoeiro'] : c <= 67 ? ['🌧️', 'Chuva'] : c <= 77 ? ['❄️', 'Neve'] : c <= 82 ? ['🌦️', 'Aguaceiros'] : ['⛈️', 'Trovoada'];
+async function loadWeather() {
+  try {
+    const w = await api('GET', '/api/weather');
+    const el = $('#weather');
+    if (!w) { el.hidden = true; return; }
+    const [icon, txt] = WMO(w.code);
+    el.hidden = false; el.textContent = `${w.day || w.code > 2 ? icon : '🌙'} ${w.temp}° ${txt}`;
+  } catch { $('#weather').hidden = true; }
+}
+
+// ---------------- floors / views ----------------
+const VIEW_NAMES = { exterior: 'Casa completa', piso0: 'Rés-do-chão', piso1: '1.º andar' };
+function setView(v, fly = true) {
+  if (!VIEW_NAMES[v]) v = 'exterior';
+  house.setView(v, fly);
+  sessionStorage.setItem('view', v);
+  $('#viewName').textContent = VIEW_NAMES[v];
+  $('#placebar').hidden = v === 'exterior';
+  document.querySelectorAll('#views button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.view === v && !$('#painel').hidden)));
+}
+document.querySelectorAll('#views button').forEach((b) => (b.onclick = () => { showTab('painel'); setView(b.dataset.view); }));
+document.querySelectorAll('#actions button').forEach((b) => (b.onclick = () => b.dataset.go === 'notif' ? openNotif() : showTab(b.dataset.go)));
+
+// TV remote / keyboard: up/down moves through the sidebar, OK (Enter) opens
+document.addEventListener('keydown', (e) => {
+  if (!['ArrowUp', 'ArrowDown'].includes(e.key) || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if ($('#app').hidden || !$('#notif').hidden) return;
+  const items = [...document.querySelectorAll('.side .nav button')];
+  let i = items.indexOf(document.activeElement);
+  if (i < 0) i = items.findIndex((b) => b.getAttribute('aria-current') === 'true');
+  i = (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+  items[i].focus(); e.preventDefault();
+});
 
 async function boot() {
   try {
@@ -80,17 +128,20 @@ async function boot() {
 }
 
 // ---------------- tabs & 3D toggle ----------------
-document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
 function showTab(t) {
-  document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === t));
-  $('#painel').hidden = t !== 'painel'; $('#config').hidden = t !== 'config';
-  $('#editW').hidden = t !== 'painel'; $('#sw3d').hidden = t !== 'painel';
+  for (const id of ['painel', 'vigilancia', 'config']) $('#' + id).hidden = t !== id;
+  $('#editW').hidden = t !== 'painel';
+  document.querySelectorAll('#actions button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.go === t)));
+  document.querySelectorAll('#views button').forEach((b) => b.setAttribute('aria-current', String(t === 'painel' && $('#show3d').checked && b.dataset.view === house.getView())));
   closeDrawer();
   if (t === 'config') renderConfig();
+  if (t === 'vigilancia') renderVig();
+  window.scrollTo(0, 0);
 }
 function set3d(on, persist = true) {
   $('#show3d').checked = on;
-  $('#house').hidden = !on;
+  $('#houseCard').hidden = !on;
+  $('#views').hidden = !on; $('#views').previousElementSibling.hidden = !on;
   $('#painel').classList.toggle('no3d', !on);
   if (persist) saveSettings({ show3d: on });
 }
@@ -98,16 +149,18 @@ $('#show3d').onchange = (e) => set3d(e.target.checked);
 
 // 3D toolbar
 const hint = $('#hint');
-const HINT = 'Arrasta para rodar · clica numa divisão ou dispositivo';
 function placing(job, text) {
-  house.startPlacing(job); hint.textContent = text; hint.classList.add('on');
+  if (house.getView() === 'exterior') setView('piso0');
+  house.startPlacing(job); hint.textContent = text; hint.hidden = false;
   $('#place').classList.add('on'); $('#place').textContent = 'Cancelar';
 }
-function stopPlacing() { house.cancelPlacing(); hint.textContent = HINT; hint.classList.remove('on'); $('#place').classList.remove('on'); $('#place').textContent = 'Colocar'; }
+function stopPlacing() { house.cancelPlacing(); hint.hidden = true; $('#place').classList.remove('on'); $('#place').textContent = '+ Colocar'; }
 $('#place').onclick = () => house.isPlacing() ? stopPlacing() : placing({ type: $('#ptype').value }, 'Clica no chão onde está o dispositivo');
-$('#up').onclick = (e) => { const on = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', on); house.setUpper(on); };
 $('#fov').onclick = (e) => { const on = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', on); house.setFov(on); };
 $('#reset').onclick = () => house.resetView();
+$('#rotL').onclick = () => house.rotate(-45);
+$('#rotR').onclick = () => house.rotate(45);
+$('#auto').onclick = (e) => { const on = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', on); house.setAutoRotate(on); };
 
 function onPlace(job, x, z) {
   stopPlacing();
@@ -117,11 +170,13 @@ function onPlace(job, x, z) {
     const n = S.devices.filter((v) => v.type === job.type).length + 1;
     d = { id: uid(), type: job.type, name: `${TYPES[job.type].label} ${n}`, x, z, rot: 0 };
     S.devices.push(d);
+    logEvent('casa', `${d.name} adicionado${roomOf(d) ? ' em ' + roomOf(d).name : ''}`);
   }
   devChanged(); house.select({ dev: d.id }); openDevice(d.id);
 }
 function onSelect(s) {
-  if (s && s.dev) openDevice(s.dev);
+  if (s && s.view) setView(s.view);
+  else if (s && s.dev) openDevice(s.dev);
   else if (s && s.room) openRoom(s.room);
   else closeDrawer();
 }
@@ -193,24 +248,24 @@ function openDevice(id) {
   if (q('#dmove')) q('#dmove').onclick = () => placing({ id: d.id }, `Clica no novo sítio para "${d.name}"`);
   const del = q('#ddel');
   del.onclick = () => {
-    if (del.dataset.c) { S.devices = S.devices.filter((x) => x !== d); devChanged(); closeDrawer(); return; }
+    if (del.dataset.c) { S.devices = S.devices.filter((x) => x !== d); devChanged(); logEvent('casa', `${d.name} removido`); closeDrawer(); return; }
     del.dataset.c = '1'; del.textContent = 'Confirmar apagar?'; setTimeout(() => { del.dataset.c = ''; del.textContent = 'Apagar'; }, 3000);
   };
 }
 
 // ---------------- widgets ----------------
 const WIDGETS = {
-  sonos: { title: 'Música', w: 6, h: 6, render: renderSonos },
-  portainer: { title: 'Portainer', w: 6, h: 6, render: renderPortainer },
-  devices: { title: 'Dispositivos', w: 6, h: 5, render: renderDevices },
-  cameras: { title: 'Câmaras', w: 6, h: 3, render: renderCameras },
+  sonos: { title: 'Música', w: 12, h: 5, render: renderSonos },
+  portainer: { title: 'Portainer', w: 12, h: 5, render: renderPortainer },
+  devices: { title: 'Dispositivos', w: 12, h: 4, render: renderDevices },
+  cameras: { title: 'Câmaras', w: 12, h: 3, render: renderCameras },
   links: { title: 'Atalhos', w: 12, h: 2, render: renderLinks }
 };
 
 function buildGrid() {
   if (grid) { cleanups.forEach((f) => f && f()); cleanups.clear(); grid.removeAll(); }
   else {
-    grid = GridStack.init({ cellHeight: 72, margin: 6, column: 12, staticGrid: true, handle: '.wh', columnOpts: { breakpoints: [{ w: 520, c: 1 }] } }, '#grid');
+    grid = GridStack.init({ cellHeight: 72, margin: 6, column: 12, staticGrid: true, handle: '.wh', columnOpts: { breakpoints: [{ w: 340, c: 1 }] } }, '#grid');
     grid.on('change', () => {
       if (grid.getColumn() !== 12) return; // don't overwrite the desktop layout from the phone layout
       for (const el of grid.getGridItems()) {
@@ -342,7 +397,7 @@ function renderPortainer(body, extra) {
           b.dataset.c = '1'; const t = b.textContent; b.textContent = 'Confirmar?'; setTimeout(() => { b.dataset.c = ''; b.textContent = t; }, 3000); return;
         }
         b.disabled = true; b.textContent = '…';
-        try { await api('POST', `/api/portainer/containers/${b.dataset.id}/${b.dataset.a}`); } catch (e) { alertIn(body, e.message); }
+        try { await api('POST', `/api/portainer/containers/${b.dataset.id}/${b.dataset.a}`, { name: b.closest('.it').querySelector('.n').textContent.trim().split(/\s/)[0] }); } catch (e) { alertIn(body, e.message); }
         load();
       }));
     } catch (e) { body.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
@@ -385,37 +440,42 @@ function renderLinks(body) {
 function renderConfig() {
   const s = S.settings, el = $('#config');
   const typeOpts = (v) => Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(t.label)}</option>`).join('');
-  el.innerHTML = `
-  <section><h2>Geral</h2><div class="grid2">
+  el.innerHTML = `<h1>Configuração</h1>
+  <section class="card"><h2>Geral</h2><div class="grid2">
     <div><label class="f" for="cTitle">Nome do painel</label><input type="text" id="cTitle"></div>
     <div><label class="f">&nbsp;</label><label class="switch"><input type="checkbox" id="c3d"> Mostrar casa 3D no painel</label></div></div></section>
 
-  <section id="c-sonos"><h2>Sonos</h2><p class="note">A coluna tem de ter IP fixo (reserva no router).</p><div class="grid2">
+  <section class="card" id="c-weather"><h2>Meteorologia</h2><p class="note">Coordenadas da casa (no Google Maps: clique direito na casa → copiar as coordenadas). Fonte: Open-Meteo.</p><div class="grid2">
+    <div><label class="f" for="cLat">Latitude</label><input type="text" id="cLat" placeholder="ex. 39.74"></div>
+    <div><label class="f" for="cLon">Longitude</label><input type="text" id="cLon" placeholder="ex. -8.80"></div></div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" id="cWsave">Guardar</button><span class="note" id="cWmsg"></span></div></section>
+
+  <section class="card" id="c-sonos"><h2>Sonos</h2><p class="note">A coluna tem de ter IP fixo (reserva no router).</p><div class="grid2">
     <div><label class="f" for="cSip">IP da coluna</label><input type="text" id="cSip"></div>
     <div><label class="f" for="cSname">Nome</label><input type="text" id="cSname"></div></div>
     <div class="row" style="margin-top:12px"><button class="btn pri" id="cSsave">Guardar</button><button class="btn" id="cStest">Testar</button><span class="note" id="cSmsg"></span></div></section>
 
-  <section id="c-portainer"><h2>Portainer</h2><p class="note">Cria uma API key em Portainer → My account → Access tokens. Fica guardada só no servidor.</p><div class="grid2">
+  <section class="card" id="c-portainer"><h2>Portainer</h2><p class="note">Cria uma API key em Portainer → My account → Access tokens. Fica guardada só no servidor.</p><div class="grid2">
     <div><label class="f" for="cPurl">URL do Portainer</label><input type="url" id="cPurl" placeholder="https://192.168.0.X:9443"></div>
     <div><label class="f" for="cPtok">API key</label><input type="password" id="cPtok" autocomplete="off" placeholder="${s.portainer.hasToken ? 'guardada (deixa vazio para manter)' : 'ptr_…'}"></div>
     <div><label class="f" for="cPep">Ambiente</label><select id="cPep"><option value="">Automático (o primeiro)</option></select></div>
     <div><label class="f">&nbsp;</label><label class="switch"><input type="checkbox" id="cPins"> Aceitar certificado self-signed</label></div></div>
     <div class="row" style="margin-top:12px"><button class="btn pri" id="cPsave">Guardar</button><button class="btn" id="cPtest">Testar e carregar ambientes</button><span class="note" id="cPmsg"></span></div></section>
 
-  <section id="c-links"><h2>Atalhos</h2><div class="scroll"><table class="tbl"><thead><tr><th>Nome</th><th>URL</th><th></th></tr></thead><tbody id="cLinks"></tbody></table></div>
+  <section class="card" id="c-links"><h2>Atalhos</h2><div class="scroll"><table class="tbl"><thead><tr><th>Nome</th><th>URL</th><th></th></tr></thead><tbody id="cLinks"></tbody></table></div>
     <button class="btn" id="cLadd" style="margin-top:8px">+ Atalho</button></section>
 
-  <section id="c-devices"><h2>Dispositivos</h2><p class="note">Também os podes colocar e mover na casa 3D.</p><div class="scroll"><table class="tbl"><thead><tr><th>Nome</th><th>Tipo</th><th>IP</th><th>NVR · canal</th><th>Notas</th><th>No 3D</th><th></th></tr></thead><tbody id="cDevs"></tbody></table></div>
+  <section class="card" id="c-devices"><h2>Dispositivos</h2><p class="note">Também os podes colocar e mover na casa 3D.</p><div class="scroll"><table class="tbl"><thead><tr><th>Nome</th><th>Tipo</th><th>IP</th><th>NVR · canal</th><th>Notas</th><th>No 3D</th><th></th></tr></thead><tbody id="cDevs"></tbody></table></div>
     <div class="row" style="margin-top:8px"><button class="btn" id="cDadd">+ Dispositivo</button><button class="btn" id="cDcopy">Copiar JSON</button></div></section>
 
-  <section id="c-import"><h2>Importar posições</h2><p class="note">Na página antiga da maqueta, carrega em "Copiar posições (JSON)" e cola aqui. Dispositivos já existentes não são duplicados.</p>
+  <section class="card" id="c-import"><h2>Importar posições</h2><p class="note">Na página antiga da maqueta, carrega em "Copiar posições (JSON)" e cola aqui. Dispositivos já existentes não são duplicados.</p>
     <textarea id="cImp" placeholder='[{"id":"…","type":"camera","name":"Câmara 1","x":3.2,"z":4.1}]'></textarea>
     <div class="row" style="margin-top:8px"><button class="btn pri" id="cImpBtn">Importar</button><span class="note" id="cImpMsg"></span></div></section>
 
-  <section id="c-rooms"><h2>Divisões</h2><p class="note">Medidas em metros a partir do canto da casa junto à rua (x = largura, z = comprimento).</p><div class="scroll"><table class="tbl"><thead><tr><th>Nome</th><th>x</th><th>z</th><th>Largura</th><th>Comprimento</th><th></th></tr></thead><tbody id="cRooms"></tbody></table></div>
+  <section class="card" id="c-rooms"><h2>Divisões</h2><p class="note">Medidas em metros a partir do canto da casa junto à rua (x = largura, z = comprimento).</p><div class="scroll"><table class="tbl"><thead><tr><th>Nome</th><th>x</th><th>z</th><th>Largura</th><th>Comprimento</th><th></th></tr></thead><tbody id="cRooms"></tbody></table></div>
     <button class="btn" id="cRadd" style="margin-top:8px">+ Divisão</button></section>
 
-  <section id="c-account"><h2>Conta</h2><div class="grid2">
+  <section class="card" id="c-account"><h2>Conta</h2><div class="grid2">
     <div><label class="f" for="cPw1">Password atual</label><input type="password" id="cPw1" autocomplete="current-password"></div>
     <div><label class="f" for="cPw2">Nova password</label><input type="password" id="cPw2" autocomplete="new-password"></div></div>
     <div class="row" style="margin-top:12px"><button class="btn pri" id="cPwBtn">Mudar password</button><span class="note" id="cPwMsg"></span></div></section>`;
@@ -425,6 +485,14 @@ function renderConfig() {
   q('#cTitle').value = s.title; q('#c3d').checked = s.show3d !== false;
   q('#cTitle').oninput = debounce((e) => { saveSettings({ title: e.target.value }); $('#title').textContent = e.target.value; document.title = e.target.value; }, 500);
   q('#c3d').onchange = (e) => set3d(e.target.checked);
+  // weather
+  q('#cLat').value = (s.weather || {}).lat || ''; q('#cLon').value = (s.weather || {}).lon || '';
+  q('#cWsave').onclick = async () => {
+    const [la, lo] = q('#cLat').value.includes(',') ? q('#cLat').value.split(',') : [q('#cLat').value, q('#cLon').value];
+    q('#cLat').value = la.trim(); q('#cLon').value = (lo || '').trim();
+    await saveSettings({ weather: { lat: q('#cLat').value, lon: q('#cLon').value } });
+    await loadWeather(); q('#cWmsg').textContent = $('#weather').hidden ? 'Guardado (sem dados ainda)' : 'Guardado · ' + $('#weather').textContent;
+  };
   // sonos
   q('#cSip').value = s.sonos.ip || ''; q('#cSname').value = s.sonos.name || '';
   q('#cSsave').onclick = async () => { await saveSettings({ sonos: { ip: q('#cSip').value, name: q('#cSname').value } }); q('#cSmsg').textContent = 'Guardado'; refreshWidgets(['sonos']); };
@@ -519,6 +587,63 @@ function renderConfig() {
     catch (e) { q('#cPwMsg').textContent = e.message; }
   };
 }
+
+// ---------------- cameras: strip + Vigilância ----------------
+function camTiles(list, big) {
+  const now = new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+  return list.map((c) => {
+    const n = S.devices.find((x) => x.id === c.nvr);
+    const src = n ? `${n.name} · canal ${c.ch || '?'}` : (c.ip || 'sem ligação');
+    return `<button class="tile" data-dev="${esc(c.id)}" title="${esc(src)}"><span class="tb">${big ? 'VÍDEO NA FASE 3' : 'SEM VÍDEO'}</span><span class="tc"><svg><use href="#i-cam"/></svg></span><span class="tn"><i class="dot ${n || c.ip ? 'ok' : ''}"></i>${esc(c.name)}</span><span class="tt">${now}</span></button>`;
+  }).join('');
+}
+function bindTiles(root) { root.querySelectorAll('.tile').forEach((t) => (t.onclick = () => { showTab('painel'); if (house.getView() === 'exterior') setView('piso0'); house.select({ dev: t.dataset.dev }); openDevice(t.dataset.dev); })); }
+function renderStrip() {
+  const cams = S.devices.filter((d) => d.type === 'camera');
+  const linked = cams.filter((c) => c.nvr || c.ip).length;
+  $('#camPill').querySelector('span').textContent = `${linked}/${cams.length} câmaras ligadas`;
+  $('#camPill').querySelector('.dot').className = 'dot ' + (cams.length && linked === cams.length ? 'ok' : '');
+  $('#camSub').textContent = cams.length ? `${cams.length} câmara(s)` : 'Todas as câmaras';
+  const el = $('#strip');
+  el.innerHTML = cams.length ? camTiles(cams.slice(0, 6), false) : '<div class="empty-tile">Coloca as câmaras na casa 3D (Rés-do-chão → + Colocar) e aparecem aqui.</div>';
+  bindTiles(el);
+}
+function renderVig() {
+  const cams = S.devices.filter((d) => d.type === 'camera');
+  $('#vigSub').textContent = cams.length ? `${cams.length} câmara(s) · o vídeo em direto chega na fase 3 (NVR Dahua via go2rtc)` : 'Ainda sem câmaras.';
+  $('#camgrid').innerHTML = camTiles(cams, true);
+  bindTiles($('#camgrid'));
+}
+
+// ---------------- notifications ----------------
+const NCATS = [['', 'Tudo', 'i-bell'], ['casa', 'Casa', 'i-home'], ['camaras', 'Câmaras', 'i-cam'], ['musica', 'Música', 'i-sofa'], ['portainer', 'Portainer', 'i-gear'], ['sessao', 'Sessões', 'i-target']];
+let ncat = '';
+async function openNotif() {
+  $('#notif').hidden = false;
+  $('#nChips').innerHTML = NCATS.map(([k, t]) => `<button class="chip ${k === ncat ? 'on' : ''}" data-c="${k}">${t}</button>`).join('');
+  $('#nChips').querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { ncat = b.dataset.c; openNotif(); }));
+  $('#nClose').focus();
+  const list = $('#nList'); list.innerHTML = '<p class="empty">A carregar…</p>';
+  try {
+    const ev = await api('GET', '/api/events' + (ncat ? '?cat=' + ncat : ''));
+    if (!ev.length) { list.innerHTML = '<p class="empty">Sem registos.</p>'; return; }
+    let day = '', html = '';
+    for (const e of ev) {
+      const d = new Date(e.t), k = d.toDateString();
+      if (k !== day) {
+        day = k; const today = new Date().toDateString() === k;
+        html += `<p class="nday">${today ? 'Hoje · ' : ''}${esc(d.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>`;
+      }
+      const icon = (NCATS.find((c) => c[0] === e.cat) || NCATS[0])[2];
+      html += `<div class="nrow"><span class="ni"><svg><use href="#${icon}"/></svg></span><span><b>${esc(e.text)}</b>${e.user ? `<small>por ${esc(e.user)}</small>` : ''}</span><time>${d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}</time></div>`;
+    }
+    list.innerHTML = html;
+  } catch (e) { list.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+const closeNotif = () => { $('#notif').hidden = true; };
+$('#nClose').onclick = closeNotif;
+$('#notif').onclick = (e) => { if (e.target.id === 'notif') closeNotif(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (!$('#notif').hidden) closeNotif(); else if (!drawer.hidden) closeDrawer(); } });
 
 boot();
 }

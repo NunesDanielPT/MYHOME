@@ -5,33 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Casa Nunes</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack.min.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="widgets.css">
 </head>
 <body>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 2.5 11h2.5v9h5v-6h4v6h5v-9h2.5z"/></symbol>
+  <symbol id="i-sofa" viewBox="0 0 24 24"><path fill="currentColor" d="M5 10V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3a2 2 0 0 1 2 2v5h-2v2h-2v-2H7v2H5v-2H3v-5a2 2 0 0 1 2-2Zm2 0a2 2 0 0 1 2 2v1h6v-1a2 2 0 0 1 2-2V7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1z"/></symbol>
+  <symbol id="i-bed" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5h2v8h6V8h7a3 3 0 0 1 3 3v8h-2v-2H5v2H3zm4 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path fill="currentColor" d="M4 6h11a2 2 0 0 1 2 2v1.5l4-2.5v10l-4-2.5V16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a6 6 0 0 1 6 6v4l2 3v1H4v-1l2-3V8a6 6 0 0 1 6-6m-2 16h4a2 2 0 0 1-4 0"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path fill="currentColor" d="m19.4 13 .1-1-.1-1 2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.4 2.9a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11l-.1 1 .1 1-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1L11 21h4l.4-2.9a7 7 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7"/></symbol>
+  <symbol id="i-rot-l" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></symbol>
+  <symbol id="i-rot-r" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20 12a8 8 0 1 1-3-6.2M20 4v4h-4"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></symbol>
+</svg>
+
 <!-- login / first-run setup -->
 <section class="login" id="login" hidden>
-  <div class="art" aria-hidden="true">
-    <svg viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice">
-      <g fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55">
-        <g transform="translate(300 300) rotate(43) translate(-60 -150)">
-          <rect x="0" y="0" width="84" height="66"/><rect x="0" y="66" width="31" height="108"/>
-          <rect x="31" y="66" width="38" height="60"/><rect x="69" y="66" width="19" height="60"/>
-          <rect x="88" y="66" width="26" height="26"/><rect x="88" y="92" width="26" height="34"/>
-          <rect x="31" y="126" width="57" height="48"/><rect x="88" y="126" width="26" height="48"/>
-          <rect x="0" y="174" width="77" height="66"/><rect x="0" y="240" width="77" height="72"/>
-        </g>
-      </g>
-      <g transform="translate(300 300) rotate(43) translate(-60 -150)">
-        <circle cx="20" cy="20" r="6" fill="#ffe600" stroke="#111"/><circle cx="100" cy="150" r="6" fill="#ffe600" stroke="#111"/>
-        <circle cx="40" cy="290" r="6" fill="#ffe600" stroke="#111"/>
-      </g>
-    </svg>
-  </div>
-  <form id="loginForm" autocomplete="on">
+  <form id="loginForm" class="card" autocomplete="on">
+    <span class="logo"><svg><use href="#i-home"/></svg></span>
     <h1 id="loginTitle">Casa Nunes</h1>
     <p class="note" id="loginSub">Entra para controlar a casa.</p>
     <label class="f" for="lu">Utilizador</label>
@@ -48,46 +44,91 @@
 </section>
 
 <!-- app -->
-<div id="app" hidden>
-  <header class="top">
-    <h1><i></i><span id="title">Casa Nunes</span></h1>
-    <div class="tabs" role="tablist">
-      <button role="tab" aria-selected="true" data-tab="painel">Painel</button>
-      <button role="tab" aria-selected="false" data-tab="config">Configuração</button>
+<div id="app" class="shell" hidden>
+  <aside class="side">
+    <div class="brand"><h1 id="title">Casa Nunes</h1><p id="greet">Bom dia</p></div>
+    <p class="sec">Pisos</p>
+    <nav class="nav" id="views">
+      <button data-view="exterior"><span class="ic"><svg><use href="#i-home"/></svg></span><span><b>Exterior</b><small>Casa completa</small></span></button>
+      <button data-view="piso0"><span class="ic"><svg><use href="#i-sofa"/></svg></span><span><b>Rés-do-chão</b><small>Sala, cozinha e quartos</small></span></button>
+      <button data-view="piso1"><span class="ic"><svg><use href="#i-bed"/></svg></span><span><b>1.º andar</b><small>Planta por desenhar</small></span></button>
+    </nav>
+    <p class="sec">Ações</p>
+    <nav class="nav acts" id="actions">
+      <button data-go="vigilancia"><span class="ic c-blue"><svg><use href="#i-cam"/></svg></span><span><b>Vigilância</b><small id="camSub">Todas as câmaras</small></span></button>
+      <button data-go="notif"><span class="ic c-purple"><svg><use href="#i-bell"/></svg></span><span><b>Notificações</b><small>Registo da casa</small></span></button>
+      <button data-go="config"><span class="ic c-orange"><svg><use href="#i-gear"/></svg></span><span><b>Configuração</b><small>Dispositivos e serviços</small></span></button>
+    </nav>
+    <div class="sidefoot">
+      <label class="switch"><input type="checkbox" id="show3d" checked> Casa 3D</label>
+      <button class="btn sm" id="editW">Editar widgets</button>
+      <button class="btn sm ghost" id="logout">Sair</button>
+      <p class="keys">↑ ↓ mudar de piso · OK abrir</p>
     </div>
-    <label class="switch" id="sw3d"><input type="checkbox" id="show3d" checked> Casa 3D</label>
-    <button class="btn" id="editW">Editar widgets</button>
-    <button class="btn" id="logout">Sair</button>
-  </header>
+  </aside>
 
-  <main id="painel" class="dash">
-    <section class="house" id="house">
-      <div class="tools3d">
-        <select id="ptype" aria-label="Tipo de dispositivo">
-          <option value="camera">Câmara</option><option value="nvr">NVR</option>
-          <option value="router">Router</option><option value="switch">Switch</option>
-          <option value="servidor">Servidor</option><option value="nas">NAS</option>
-          <option value="pc">PC</option><option value="sonos">Sonos</option>
-        </select>
-        <button class="btn" id="place">Colocar</button>
-        <button class="btn" id="up">Piso 1</button>
-        <button class="btn on" id="fov">Visão câmaras</button>
-        <button class="btn" id="reset">Repor vista</button>
-      </div>
-      <div class="hint" id="hint">Arrasta para rodar · clica numa divisão ou dispositivo</div>
-    </section>
-    <section class="wside">
-      <div class="addbar" id="addbar" hidden>
-        <span class="note">Arrasta pelo título, redimensiona pelo canto. Adicionar:</span>
-        <div id="addList" class="row"></div>
-      </div>
-      <div class="grid-stack" id="grid"></div>
-    </section>
-  </main>
+  <div class="main">
+    <header class="top">
+      <span class="pill" id="weather" hidden></span>
+      <div class="clock"><b id="clock">--:--</b><span id="date"></span></div>
+    </header>
 
-  <main id="config" class="config" hidden></main>
+    <main id="painel" class="dash">
+      <section class="card house" id="houseCard">
+        <div class="hhead">
+          <div><p class="eyebrow">Vista</p><h2 id="viewName">Rés-do-chão</h2></div>
+          <span class="pill" id="camPill"><i class="dot ok"></i><span>0 câmaras</span></span>
+        </div>
+        <div class="stage" id="house">
+          <div class="hint" id="hint" hidden></div>
+        </div>
+        <div class="hfoot">
+          <button class="chip" id="rotL"><svg><use href="#i-rot-l"/></svg>Rodar</button>
+          <button class="chip" id="reset"><svg><use href="#i-target"/></svg>Repor</button>
+          <button class="chip" id="rotR"><svg><use href="#i-rot-r"/></svg>Rodar</button>
+          <button class="chip" id="auto">Auto</button>
+          <span class="grow"></span>
+          <span class="placebar" id="placebar">
+            <select id="ptype" aria-label="Tipo de dispositivo">
+              <option value="camera">Câmara</option><option value="nvr">NVR</option>
+              <option value="router">Router</option><option value="switch">Switch</option>
+              <option value="servidor">Servidor</option><option value="nas">NAS</option>
+              <option value="pc">PC</option><option value="sonos">Sonos</option>
+            </select>
+            <button class="chip" id="place">+ Colocar</button>
+            <button class="chip on" id="fov">Visão câmaras</button>
+          </span>
+        </div>
+      </section>
 
-  <aside class="drawer" id="drawer" hidden aria-live="polite"></aside>
+      <section class="wside">
+        <div class="addbar card" id="addbar" hidden>
+          <span class="note">Arrasta pelo título e redimensiona pelo canto. Adicionar:</span>
+          <div id="addList" class="row"></div>
+        </div>
+        <div class="grid-stack" id="grid"></div>
+      </section>
+
+      <section class="strip" id="strip"></section>
+    </main>
+
+    <main id="vigilancia" class="page" hidden>
+      <h1>Vigilância</h1><p class="note" id="vigSub"></p>
+      <div class="camgrid" id="camgrid"></div>
+    </main>
+
+    <main id="config" class="page config" hidden></main>
+  </div>
+
+  <aside class="drawer card" id="drawer" hidden aria-live="polite"></aside>
+
+  <div class="modal" id="notif" hidden>
+    <div class="card dialog" role="dialog" aria-modal="true" aria-labelledby="nTitle">
+      <div class="dhead"><div><h2 id="nTitle">Notificações</h2><p class="note">Registo da casa · só leitura</p></div><button class="btn icon" id="nClose" aria-label="Fechar">✕</button></div>
+      <div class="chips" id="nChips"></div>
+      <div class="nlist" id="nList"></div>
+    </div>
+  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack-all.js"></script>

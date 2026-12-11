@@ -2,17 +2,19 @@
 
 Self-hosted home control panel ("Casa Nunes"): a 3D model of the house with every device placed where it really is, next to a board of movable widgets — Sonos, Portainer, devices, cameras and shortcuts.
 
-## Features (v0.2)
+## Features (v0.3)
 
+- **Wall-display layout** — sidebar with floors (Exterior · Ground floor · First floor) and actions, clock/date/weather header, the house in a big centre card, widgets on the right, camera strip below. Arrow keys / TV remote move through the sidebar.
+- **Vigilância** page with all camera tiles, **Notificações** activity log (logins, Sonos, Portainer actions, devices) with category filters.
 - **Login** — first visit creates the user; password hashed with bcrypt, signed session cookie, brute-force brake.
-- **3D house** (Three.js) — ground floor from a hand sketch, scaled with the satellite view and rotated to north. Click rooms and devices; place and move devices on the floor. Can be hidden: everything is also available in widgets.
+- **3D house** (Three.js) — exterior view with roof and street, cut-away ground floor from a hand sketch, scaled with the satellite view and rotated to north. Click rooms and devices; place and move devices on the floor. Can be hidden: everything is also available in widgets.
 - **Widgets** (GridStack) — add, remove, drag and resize; layout saved on the server.
   - **Music (Sonos)** — now playing with cover art, play/pause/next/previous, volume, and Sonos Favorites (Spotify playlists, radios…) one click away.
   - **Portainer** — containers grouped by stack, with start / stop / restart / pull + recreate and links to published ports. The API key stays on the server.
   - **Devices** — grouped by room, with details and quick links.
   - **Cameras** — Dahua cameras linked to the NVR by channel (live view comes in phase 3).
   - **Shortcuts** — your own links.
-- **Settings tab** — panel name, Sonos IP, Portainer URL/key/environment, shortcuts, devices table, rooms (sizes in metres), JSON import of positions from the first prototype, password change.
+- **Settings** — panel name, weather location (Open-Meteo), Sonos IP, Portainer URL/key/environment, shortcuts, devices table, rooms (sizes in metres), JSON import of positions from the first prototype, password change.
 
 All data lives in one JSON file in the `myhome-data` Docker volume.
 
