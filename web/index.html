@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Casa 3D — piso 0</title>
+<meta name="claude:search" content="A 3D architectural model of a two-storey house's ground floor, built from a hand sketch, with rooms you can click. You place cameras, router, server, NAS and other devices on the floor plan and open a side panel with actions for each. Looks like a white architect's maquette with concrete floors and a yellow highlight. Also known as a home control dashboard, smart-home floor plan or digital twin.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact, a working tool for one person's own house
+   IDEA: an architect's white maquette on a table, devices pinned onto it
+   PICTURE: the 3D model itself, full width, with a side panel of actions
+   COLOUR and TYPE: white, black ink, concrete planes, safety yellow for the selected thing; Hanken Grotesk
+   LAYOUT: modest title, model left, panel right; stacked below 900px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ecebe6);--mute:light-dark(#6b6b66,#a3a29b);--line:light-dark(#d8d8d4,#3a3a37);--card:light-dark(#f4f4f1,#232322);--acc:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:500;margin:0;text-wrap:balance}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:20px max(4vw,16px) 12px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between;border-bottom:1px solid var(--line)}
+header h1{font-size:32px;line-height:1.05}
+header p{margin:0;color:var(--mute);font-size:14px}
+</style>
+<header>
+  <h1>Casa · piso 0</h1>
+  <p>Medidas estimadas a partir do teu esboço; vamos afinando.</p>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:calc(100vh - 90px)}
+.stage{position:relative;min-height:440px;background:var(--bg)}
+.stage canvas{display:block}
+#labels{position:absolute;inset:0;pointer-events:none}
+.lbl{font-size:13px;font-weight:600;color:var(--ink);background:color-mix(in srgb,var(--bg) 82%,transparent);padding:2px 7px;border-radius:4px;white-space:nowrap}
+.lbl.dev{font-weight:500;border:1px solid var(--ink)}
+.lbl.sel{background:var(--acc);color:#111}
+.hint{position:absolute;left:12px;bottom:12px;font-size:13px;color:var(--mute);pointer-events:none}
+.placing .hint{color:var(--ink);background:var(--acc);color:#111;padding:4px 8px;border-radius:4px}
+aside{border-left:1px solid var(--line);padding:20px;display:flex;flex-direction:column;gap:22px;background:var(--bg)}
+aside h2{font-size:22px;line-height:1.15}
+aside h3{font-size:13px;color:var(--mute);font-weight:500;margin-bottom:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 14px;border:1px solid var(--ink);background:transparent;border-radius:6px;cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn.on{background:var(--acc);color:#111;border-color:#111}
+.btn.ghost{border-color:var(--line)}
+select,input[type=text]{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);width:100%}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.acts{display:grid;gap:6px}
+.acts button{min-height:44px;text-align:left;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);cursor:not-allowed;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.meta{font-size:14px;color:var(--mute);margin:4px 0 0}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px;color:var(--ink);margin:0}
+.chk input{width:20px;height:20px;accent-color:#111}
+details{font-size:13px}details pre{white-space:pre-wrap;background:var(--card);padding:10px;border-radius:6px;overflow-x:auto;max-height:200px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}.stage{min-height:62vh}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+<main class="wrap">
+  <div class="stage" id="stage">
+    <div id="labels"></div>
+    <div class="hint" id="hint">Arrasta para rodar · roda do rato para zoom · clica numa divisão</div>
+  </div>
+  <aside>
+    <section id="info"></section>
+    <section>
+      <h3>Colocar dispositivo</h3>
+      <div class="row">
+        <select id="type" aria-label="Tipo de dispositivo">
+          <option value="camera">Câmara Dahua</option>
+          <option value="nvr">NVR / box das câmaras</option>
+          <option value="router">Router</option>
+          <option value="switch">Switch</option>
+          <option value="servidor">Servidor (ubuntusv2026)</option>
+          <option value="nas">NAS</option>
+          <option value="pc">PC</option>
+        </select>
+        <button class="btn pri" id="place">Colocar no mapa</button>
+      </div>
+      <p class="note">Escolhe o tipo, carrega em Colocar e clica no chão onde ele está. Fica guardado neste browser.</p>
+    </section>
+    <section>
+      <h3>Vista</h3>
+      <label class="chk"><input type="checkbox" id="up"> Mostrar volume do piso 1</label>
+      <label class="chk"><input type="checkbox" id="fov" checked> Mostrar campo de visão das câmaras</label>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ghost" id="reset">Repor vista</button>
+        <button class="btn ghost" id="copy">Copiar posições (JSON)</button>
+      </div>
+      <details id="dump"><summary>Ver JSON</summary><pre id="json"></pre></details>
+    </section>
+  </aside>
+</main>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {CSS2DRenderer, CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
+{
+// ---- house data (metres, x = width, z = length) ----
+const ROOMS=[
+ {id:'q1',name:'Quarto 1',x:0,z:0,w:7,d:5.5},
+ {id:'sala',name:'Sala',x:0,z:5.5,w:2.6,d:9},
+ {id:'q2',name:'Quarto 2',x:2.6,z:5.5,w:3.2,d:5},
+ {id:'esc',name:'Escadas',x:5.8,z:5.5,w:1.6,d:5,stairs:true},
+ {id:'wc',name:'WC',x:7.4,z:5.5,w:2.2,d:2.2},
+ {id:'serv',name:'Serviço',x:7.4,z:7.7,w:2.2,d:2.8},
+ {id:'corr',name:'Corredor',x:2.6,z:10.5,w:4.8,d:4},
+ {id:'hall',name:'Hall',x:7.4,z:10.5,w:2.2,d:4},
+ {id:'coz',name:'Cozinha',x:0,z:14.5,w:6.4,d:5.5},
+ {id:'div',name:'Divisão sem nome',x:0,z:20,w:6.4,d:6}
+];
+// plot measured on the satellite view (10 m scale bar), in house coordinates
+const LOT=[[-0.6,-0.6],[36.5,11],[33,15.5],[18,22],[8,28],[-0.6,26.6]];
+const WALL_H=1.4, T=0.14, CX=12, CZ=13, NORTH=0.75; // NORTH: rotation so the model matches Google Maps
+const TYPES={
+ camera:{label:'Câmara',size:[.3,.22,.42],y:2.4,acts:['Ver em direto','Gravações','Reiniciar câmara']},
+ nvr:{label:'NVR',size:[.38,.06,.3],y:.9,acts:['Ver todas as câmaras','Gravações','Estado dos discos','Reiniciar NVR']},
+ router:{label:'Router',size:[.42,.08,.3],y:.9,acts:['Abrir painel do router','Dispositivos ligados','Reiniciar']},
+ switch:{label:'Switch',size:[.46,.06,.2],y:.9,acts:['Estado das portas']},
+ servidor:{label:'ubuntusv2026',size:[.34,.03,.24],y:.8,acts:['Abrir Portainer','Stacks e containers','Reiniciar servidor']},
+ nas:{label:'NAS',size:[.24,.26,.3],y:.13,acts:['Abrir partilhas','Estado dos discos']},
+ pc:{label:'PC',size:[.22,.46,.46],y:.23,acts:['Wake-on-LAN','Ambiente de trabalho remoto']}
+};
+const KEY='casa3d.devices.v1';
+let devices=[];try{devices=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){devices=[]}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(devices))}catch(e){}document.getElementById('json').textContent=JSON.stringify(devices,null,1)};
+
+// ---- scene ----
+const stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+stage.prepend(renderer.domElement);
+const labelR=new CSS2DRenderer({element:document.getElementById('labels')});
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(40,1,.1,200);
+const controls=new OrbitControls(cam,renderer.domElement);
+controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.47;controls.minDistance=6;controls.maxDistance=110;
+const resetView=()=>{cam.position.set(10,34,30);controls.target.set(-4,0,0);controls.update()};resetView();
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x888880,1.6));
+const sun=new THREE.DirectionalLight(0xffffff,1.8);sun.position.set(12,22,8);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30});scene.add(sun);
+
+const pivot=new THREE.Group();pivot.rotation.y=NORTH;scene.add(pivot);
+const house=new THREE.Group();house.position.set(-CX,0,-CZ);pivot.add(house);
+const nEl=document.createElement('div');nEl.className='lbl dev';nEl.textContent='N ↑';
+const nO=new CSS2DObject(nEl);nO.position.set(0,.3,-24);scene.add(nO);
+
+// plot
+const lotShape=new THREE.Shape(LOT.map(([x,z])=>new THREE.Vector2(x,-z)));
+const lotMat=new THREE.MeshStandardMaterial({color:0xdfe3d6,roughness:1});
+const lot=new THREE.Mesh(new THREE.ShapeGeometry(lotShape),lotMat);lot.rotation.x=-Math.PI/2;lot.receiveShadow=true;house.add(lot);
+const groundMat=new THREE.MeshStandardMaterial({color:0xeeeeea,roughness:1});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.01;ground.receiveShadow=true;scene.add(ground);
+const exLbl=document.createElement('div');exLbl.className='lbl';exLbl.textContent='Exterior';
+const exO=new CSS2DObject(exLbl);exO.position.set(20,.3,12);house.add(exO);
+
+// rooms
+const floorMats=[0xd8d8d4,0xcfcfca].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.95}));
+const selMat=new THREE.MeshStandardMaterial({color:0xffe600,roughness:.8});
+const floors=[];
+ROOMS.forEach((r,i)=>{
+  const m=new THREE.Mesh(new THREE.BoxGeometry(r.w-.02,.1,r.d-.02),floorMats[i%2]);
+  m.position.set(r.x+r.w/2,.05,r.z+r.d/2);m.receiveShadow=true;m.userData={room:r,base:floorMats[i%2]};
+  house.add(m);floors.push(m);
+  const el=document.createElement('div');el.className='lbl';el.textContent=r.name;r.el=el;
+  const o=new CSS2DObject(el);o.position.set(r.x+r.w/2,WALL_H+.25,r.z+r.d/2);house.add(o);
+  if(r.stairs){for(let s=0;s<8;s++){const st=new THREE.Mesh(new THREE.BoxGeometry(r.w-.2,.18*(s+1),r.d/8),floorMats[0]);
+    st.position.set(r.x+r.w/2,.1+.09*(s+1),r.z+r.d-(s+.5)*r.d/8);st.castShadow=true;house.add(st)}}
+});
+// walls (deduplicated)
+const wallMat=new THREE.MeshStandardMaterial({color:0xfafaf8,roughness:.9});
+const seen=new Set();
+ROOMS.forEach(r=>[[r.x,r.z,r.x+r.w,r.z],[r.x+r.w,r.z,r.x+r.w,r.z+r.d],[r.x,r.z+r.d,r.x+r.w,r.z+r.d],[r.x,r.z,r.x,r.z+r.d]].forEach(([a,b,c,d])=>{
+  const k=[a,b,c,d].map(v=>v.toFixed(2)).join();if(seen.has(k))return;seen.add(k);
+  const L=Math.hypot(c-a,d-b)+T,horiz=b===d;
+  const w=new THREE.Mesh(new THREE.BoxGeometry(horiz?L:T,WALL_H,horiz?T:L),wallMat);
+  w.position.set((a+c)/2,WALL_H/2+.1,(b+d)/2);w.castShadow=true;w.receiveShadow=true;house.add(w);
+}));
+// entrance steps next to the hall
+for(let s=0;s<2;s++){const st=new THREE.Mesh(new THREE.BoxGeometry(1.4,.1*(2-s),.35),floorMats[1]);st.position.set(9.8+s*.35,.05*(2-s),12.5);st.rotation.y=Math.PI/2;house.add(st)}
+// first floor (volume only)
+const upMat=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.28,depthWrite:false});
+const upG=new THREE.BoxGeometry(9.6,2.7,14.5);
+const upper=new THREE.Group();upper.add(new THREE.Mesh(upG,upMat));
+upper.add(new THREE.LineSegments(new THREE.EdgesGeometry(upG),new THREE.LineBasicMaterial({color:0x111111})));
+upper.position.set(4.8,WALL_H+.1+2.9,7.25);upper.visible=false;house.add(upper);
+
+// ---- devices ----
+const devGroup=new THREE.Group();house.add(devGroup);
+const inkMat=new THREE.MeshStandardMaterial({color:0x1b1b1b,roughness:.5});
+const fovMat=new THREE.MeshBasicMaterial({color:0xffe600,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
+const meshes=new Map();
+function build(d){
+  const t=TYPES[d.type],g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(...t.size),inkMat);body.castShadow=true;g.add(body);
+  const pin=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,t.y),new THREE.MeshStandardMaterial({color:0x777777}));pin.position.y=-t.y/2;g.add(pin);
+  if(d.type==='camera'){
+    const cg=new THREE.ConeGeometry(2.2,5,24,1,true);cg.translate(0,-2.5,0);cg.rotateX(Math.PI/2);
+    const cone=new THREE.Mesh(cg,fovMat);cone.rotation.x=-.32;cone.name='fov';cone.visible=fovOn;g.add(cone);
+  }
+  g.position.set(d.x,t.y,d.z);g.rotation.y=THREE.MathUtils.degToRad(d.rot||0);g.userData={dev:d};
+  const el=document.createElement('div');el.className='lbl dev';el.textContent=d.name;
+  const o=new CSS2DObject(el);o.position.y=.45;g.add(o);
+  devGroup.add(g);meshes.set(d.id,{g,el,body});
+}
+let fovOn=true;
+devices.forEach(build);
+
+// ---- side panel ----
+const info=document.getElementById('info');
+let sel=null;
+function clearSel(){
+  floors.forEach(f=>f.material=f.userData.base);ROOMS.forEach(r=>r.el.classList.remove('sel'));
+  meshes.forEach(m=>{m.el.classList.remove('sel');m.body.material=inkMat});sel=null;
+}
+function showIdle(){
+  clearSel();
+  info.innerHTML=`<h2>Clica numa divisão ou num dispositivo</h2><p class="meta">${devices.length} dispositivo(s) colocado(s). As medidas vêm do esboço e são aproximadas.</p>`;
+}
+function showRoom(r){
+  clearSel();sel={room:r};
+  const f=floors.find(f=>f.userData.room===r);f.material=selMat;r.el.classList.add('sel');
+  const inside=devices.filter(d=>d.x>=r.x&&d.x<=r.x+r.w&&d.z>=r.z&&d.z<=r.z+r.d);
+  info.innerHTML=`<h3>Divisão</h3><h2></h2><p class="meta">≈ ${r.w.toFixed(1)} × ${r.d.toFixed(1)} m · ${(r.w*r.d).toFixed(1)} m²</p>
+  <h3 style="margin-top:16px">Dispositivos aqui</h3><div class="acts" id="inroom"></div>`;
+  info.querySelector('h2').textContent=r.name;
+  const box=info.querySelector('#inroom');
+  if(!inside.length){box.innerHTML='<p class="note" style="margin:0">Nenhum ainda.</p>'}
+  inside.forEach(d=>{const b=document.createElement('button');b.className='btn ghost';b.style.cursor='pointer';b.style.color='inherit';b.textContent=d.name;b.onclick=()=>showDev(d);box.append(b)});
+}
+function showDev(d){
+  clearSel();sel={dev:d};const m=meshes.get(d.id),t=TYPES[d.type];
+  m.el.classList.add('sel');m.body.material=selMat;
+  info.innerHTML=`<h3>${t.label==='ubuntusv2026'?'Servidor':t.label}</h3><h2></h2>
+  <label for="dn">Nome</label><input type="text" id="dn">
+  ${d.type==='camera'?`<label for="dlink">Ligada a</label><select id="dlink"><option value="">Rede (IP próprio)</option></select>
+  <div id="chwrap"><label for="dch">Canal no NVR</label><input type="text" inputmode="numeric" id="dch" placeholder="ex. 1"></div>`:''}
+  <div id="ipwrap"><label for="dip">Endereço IP</label><input type="text" id="dip" placeholder="ex. 192.168.0.50"></div>
+  ${d.type==='camera'?'<label for="drot">Direção</label><input type="range" id="drot" min="0" max="359" style="width:100%;min-height:44px;accent-color:#111">':''}
+  <label for="dnote">Notas</label><input type="text" id="dnote" placeholder="modelo, porta do switch, utilizador…">
+  <h3 style="margin-top:16px">Ações</h3><div class="acts">${t.acts.map(a=>`<button disabled>${a}</button>`).join('')}</div>
+  <p class="note">As ações ficam ativas quando ligarmos o backend no servidor.</p>
+  <div class="row" style="margin-top:14px"><button class="btn ghost" id="dmove">Mover</button><button class="btn ghost" id="ddel">Apagar</button></div>`;
+  info.querySelector('h2').textContent=d.name;
+  const dn=info.querySelector('#dn'),dip=info.querySelector('#dip');dn.value=d.name;dip.value=d.ip||'';
+  dn.oninput=()=>{d.name=dn.value;m.el.textContent=d.name;info.querySelector('h2').textContent=d.name;save()};
+  dip.oninput=()=>{d.ip=dip.value.trim();save()};
+  const dnote=info.querySelector('#dnote');dnote.value=d.note||'';dnote.oninput=()=>{d.note=dnote.value;save()};
+  const dl=info.querySelector('#dlink');
+  if(dl){
+    devices.filter(x=>x.type==='nvr').forEach(n=>{const o=document.createElement('option');o.value=n.id;o.textContent=n.name;dl.append(o)});
+    const dch=info.querySelector('#dch');dch.value=d.ch||'';
+    const sync=()=>{const viaNvr=!!d.nvr;info.querySelector('#chwrap').style.display=viaNvr?'':'none';info.querySelector('#ipwrap').style.display=viaNvr?'none':''};
+    dl.value=devices.some(x=>x.id===d.nvr)?d.nvr:'';
+    dl.onchange=()=>{d.nvr=dl.value||undefined;save();sync()};
+    dch.oninput=()=>{d.ch=dch.value.replace(/\D/g,'');dch.value=d.ch;save()};
+    sync();
+    if(!devices.some(x=>x.type==='nvr'))dl.insertAdjacentHTML('afterend','<p class="note">Coloca primeiro o NVR no mapa para o poderes escolher aqui.</p>');
+  }
+  const dr=info.querySelector('#drot');
+  if(dr){dr.value=d.rot||0;dr.oninput=()=>{d.rot=+dr.value;m.g.rotation.y=THREE.MathUtils.degToRad(d.rot);save()}}
+  info.querySelector('#ddel').onclick=()=>{devGroup.remove(m.g);m.el.remove();meshes.delete(d.id);devices=devices.filter(x=>x!==d);save();showIdle()};
+  info.querySelector('#dmove').onclick=()=>startPlacing(d);
+}
+
+// ---- placing ----
+const placeBtn=document.getElementById('place'),hint=document.getElementById('hint'),typeSel=document.getElementById('type');
+let placing=null;
+function startPlacing(existing){
+  placing=existing||{new:true};stage.classList.add('placing');placeBtn.classList.add('on');
+  placeBtn.textContent='Cancelar';hint.textContent=existing?`Clica no novo sítio para "${existing.name}"`:'Clica no chão onde está o dispositivo';
+}
+function stopPlacing(){placing=null;stage.classList.remove('placing');placeBtn.classList.remove('on');placeBtn.textContent='Colocar no mapa';hint.textContent='Arrasta para rodar · roda do rato para zoom · clica numa divisão'}
+placeBtn.onclick=()=>placing?stopPlacing():startPlacing();
+
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
+  const r=renderer.domElement.getBoundingClientRect();
+  ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,cam);
+  if(placing){
+    const hit=ray.intersectObjects([...floors,lot])[0];if(!hit)return;
+    const p=house.worldToLocal(hit.point.clone());
+    if(placing.new){
+      const type=typeSel.value,n=devices.filter(d=>d.type===type).length+1;
+      const d={id:Date.now().toString(36),type,name:type==='servidor'?'ubuntusv2026':`${TYPES[type].label} ${n}`,x:+p.x.toFixed(2),z:+p.z.toFixed(2),rot:0};
+      devices.push(d);build(d);save();stopPlacing();showDev(d);
+    }else{const d=placing;d.x=+p.x.toFixed(2);d.z=+p.z.toFixed(2);meshes.get(d.id).g.position.set(d.x,TYPES[d.type].y,d.z);save();stopPlacing();showDev(d)}
+    return;
+  }
+  const dh=ray.intersectObjects(devGroup.children,true).find(h=>h.object.name!=='fov');
+  if(dh){let o=dh.object;while(o&&!o.userData.dev)o=o.parent;if(o)return showDev(o.userData.dev)}
+  const fh=ray.intersectObjects(floors)[0];fh?showRoom(fh.object.userData.room):showIdle();
+});
+
+document.getElementById('up').onchange=e=>{upper.visible=e.target.checked};
+document.getElementById('fov').onchange=e=>{fovOn=e.target.checked;meshes.forEach(m=>{const f=m.g.getObjectByName('fov');if(f)f.visible=fovOn})};
+document.getElementById('reset').onclick=resetView;
+document.getElementById('copy').onclick=async e=>{
+  const txt=JSON.stringify(devices,null,1);
+  try{await navigator.clipboard.writeText(txt);e.target.textContent='Copiado'}catch(err){document.getElementById('dump').open=true;e.target.textContent='Copia do JSON abaixo'}
+  setTimeout(()=>e.target.textContent='Copiar posições (JSON)',1800);
+};
+
+// ---- theme ----
+function theme(){
+  const bg=getComputedStyle(document.body).backgroundColor;const dark=new THREE.Color(bg).getHSL({}).l<.5;
+  scene.background=new THREE.Color(bg);scene.fog=new THREE.Fog(bg,45,110);
+  groundMat.color.set(dark?0x242423:0xeeeeea);lotMat.color.set(dark?0x2f332b:0xdfe3d6);
+  floorMats[0].color.set(dark?0x6a6a66:0xd8d8d4);floorMats[1].color.set(dark?0x5e5e5a:0xcfcfca);
+  wallMat.color.set(dark?0xb9b8b2:0xfafaf8);
+}
+new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);theme();
+
+// ---- loop ----
+const ro=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);labelR.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()});ro.observe(stage);
+save();showIdle();
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,cam);labelR.render(scene,cam)});
+}
+</script>
+</body>
+</html>

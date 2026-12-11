@@ -1,0 +1,14 @@
+services:
+  myhome:
+    build: .
+    image: myhome-web:latest
+    container_name: myhome
+    restart: unless-stopped
+    ports:
+      - "8095:80"
+    networks:
+      - networksv2026
+
+networks:
+  networksv2026:
+    external: true
