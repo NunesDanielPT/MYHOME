@@ -1,0 +1,68 @@
+/* VOICE: calm, exact, a working control room for one house
+   IDEA: an architect's maquette on the left, an instrument panel on the right
+   PICTURE: the 3D house itself; widgets are flat instrument cards
+   COLOUR and TYPE: white / deep ink, concrete planes, safety yellow for "selected" and "playing"; Hanken Grotesk
+   LAYOUT: top bar, house left, widgets right; widgets full width when the house is hidden */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#141413);--panel:light-dark(#f4f4f1,#1d1d1c);--card:light-dark(#ffffff,#232322);
+  --ink:light-dark(#111111,#ecebe6);--mute:light-dark(#6b6b66,#a3a29b);--line:light-dark(#dcdcd7,#33332f);
+  --acc:#ffe600;--ok:light-dark(#1f8a4c,#4cc27d);--bad:light-dark(#c1121f,#ff6b6b);--r:10px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:500;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* buttons & inputs */
+.btn{min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;text-decoration:none}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.on{background:var(--acc);color:#111;border-color:#111}
+.btn.danger{color:var(--bad)}
+.btn.sm{min-height:32px;padding:0 10px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.icon{width:40px;padding:0;justify-content:center}
+input[type=text],input[type=password],input[type=number],input[type=url],select,textarea{min-height:42px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);width:100%}
+textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:14px}
+label.f{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
+.err{color:var(--bad);font-size:14px;min-height:1.4em;margin:8px 0 0}
+.note{font-size:13px;color:var(--mute)}
+
+/* login */
+.login{min-height:100%;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(320px,440px)}
+.login .art{background:var(--panel);position:relative;overflow:hidden;border-right:1px solid var(--line)}
+.login .art svg{position:absolute;inset:0;width:100%;height:100%}
+.login form{padding:clamp(28px,6vw,72px);display:flex;flex-direction:column;justify-content:center}
+.login h1{font-size:44px;line-height:1.05;margin-bottom:6px}
+.login .btn{margin-top:20px;min-height:46px;justify-content:center}
+@media(max-width:760px){.login{grid-template-columns:1fr;grid-template-rows:200px auto}.login .art{border-right:0;border-bottom:1px solid var(--line)}}
+
+/* top bar */
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px max(2vw,12px);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:20}
+.top h1{font-size:22px;margin-right:auto;display:flex;align-items:center;gap:10px}
+.top h1 i{width:14px;height:14px;background:var(--acc);border:1.5px solid #111;border-radius:3px;display:inline-block}
+.tabs{display:flex;gap:4px;background:var(--panel);padding:4px;border-radius:10px}
+.tabs button{min-height:34px;border:0;background:transparent;padding:0 14px;border-radius:7px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--card);box-shadow:0 0 0 1px var(--line)}
+.switch{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;min-height:40px}
+.switch input{width:18px;height:18px;accent-color:#111}
+
+/* dashboard */
+.dash{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0;min-height:calc(100vh - 61px)}
+.dash.no3d{grid-template-columns:1fr}
+.house{position:relative;background:var(--bg);border-right:1px solid var(--line);min-height:420px;position:sticky;top:61px;height:calc(100vh - 61px)}
+.house canvas{display:block}
+.labels3d{position:absolute;inset:0;pointer-events:none}
+.lbl{font-size:12px;font-weight:600;background:color-mix(in srgb,var(--bg) 82%,transparent);color:var(--ink);padding:2px 7px;border-radius:4px;white-space:nowrap}
+.lbl.dev{font-weight:500;border:1px solid var(--ink)}
+.lbl.sel{background:var(--acc);color:#111}
+.tools3d{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 24px)}
+.tools3d select{width:auto;min-height:40px}
+.hint{position:absolute;left:12px;bottom:12px;font-size:13px;color:var(--mute);pointer-events:none}
+.hint.on{background:var(--acc);color:#111;padding:4px 8px;border-radius:4px}
+.wside{padding:12px;background:var(--panel)}
+@media(max-width:1000px){.dash{grid-template-columns:1fr}.house{position:relative;top:0;height:60vh;border-right:0;border-bottom:1px solid var(--line)}}

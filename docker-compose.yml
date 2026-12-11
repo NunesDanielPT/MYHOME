@@ -1,13 +1,19 @@
 services:
   myhome:
     build: .
-    image: myhome-web:latest
+    image: myhome:latest
+    pull_policy: build
     container_name: myhome
     restart: unless-stopped
     ports:
-      - "${MYHOME_PORT:-8097}:80"
+      - "${MYHOME_PORT:-8097}:8080"
+    volumes:
+      - myhome-data:/app/data
     networks:
       - networksv2026
+
+volumes:
+  myhome-data:
 
 networks:
   networksv2026:
