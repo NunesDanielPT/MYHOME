@@ -5,7 +5,7 @@ services:
     container_name: myhome
     restart: unless-stopped
     ports:
-      - "${MYHOME_PORT:-8095}:80"
+      - "${MYHOME_PORT:-8097}:80"
     networks:
       - networksv2026
 

@@ -49,7 +49,7 @@ On the server, as a Portainer stack (Repository → this repo, compose path `doc
 docker compose up -d --build
 ```
 
-It serves on port `8095` by default (set the `MYHOME_PORT` environment variable in the stack to change it) and joins the external Docker network `networksv2026`.
+It serves on port `8097` by default (set the `MYHOME_PORT` environment variable in the stack to change it) and joins the external Docker network `networksv2026`.
 
 ## Layout
 
